@@ -11,22 +11,22 @@ import AppLogo from './AppLogo.vue';
 const mainNavItems: NavItem[] = [
     {
         title: 'Dashboard',
-        href: '/dashboard',
+        url: '/dashboard',
         icon: LayoutGrid,
     },
     {
         title: 'Admission',
-        href: '/admission',
+        url: '/admission',
         icon: UserPlus,
     },
     {
         title: 'Patients',
-        href: '/patients',
+        url: '/patients',
         icon: Users,
     },
     {
         title: 'Therapies',
-        href: '/sessions',
+        url: '/sessions',
         icon: Activity,
     },
 ];

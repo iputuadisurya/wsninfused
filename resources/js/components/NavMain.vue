@@ -7,7 +7,7 @@ import type { Component } from 'vue';
 interface NavItem {
     title: string;
     url: string;
-    icon: Component;
+    icon?: Component;
 }
 
 defineProps<{
