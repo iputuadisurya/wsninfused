@@ -1,13 +1,12 @@
 <script setup lang="ts">
 import AppLayout from '@/layouts/AppLayout.vue';
 import { type BreadcrumbItem } from '@/types';
-import { Head } from '@inertiajs/vue3';
+import { Head, Link } from '@inertiajs/vue3';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Line } from 'vue-chartjs';
 import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Filler } from 'chart.js';
 import { useIntervalFn } from '@vueuse/core';
 import { ref, computed } from 'vue';
-import { router } from '@inertiajs/vue3';
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Filler);
 
@@ -24,11 +23,18 @@ interface Device {
     is_online: boolean;
 }
 
+interface Patient {
+    name: string;
+}
+
+interface NodeDevice {
+    name: string;
+}
+
 interface Session {
     id: number;
-    patient: { name: string };
-    gateway_device_id: number;
-    node_device: { name: string } | null;
+    patient: Patient | null;
+    node_device: NodeDevice | null;
     target_volume_ml: string;
     total_infused_ml: string;
     status: string;
@@ -46,13 +52,14 @@ const props = defineProps<{
     totalDevices: number;
     devices: Device[];
     todayVolume: number;
-    latestReadings: Reading[];
+    sessionReadings: Record<number, Reading[]>;
 }>();
 
+const activeSessions = ref<Session[]>(props.activeSessions);
 const activeCount = ref(props.activeCount);
 const todayVolume = ref(props.todayVolume);
 const devices = ref<Device[]>(props.devices);
-const latestReadings = ref<Reading[]>(props.latestReadings);
+const sessionReadings = ref<Record<number, Reading[]>>(props.sessionReadings);
 
 useIntervalFn(async () => {
     try {
@@ -61,35 +68,43 @@ useIntervalFn(async () => {
         activeCount.value = data.activeCount;
         todayVolume.value = data.todayVolume;
         devices.value = data.devices;
-        latestReadings.value = data.latestReadings;
+        activeSessions.value = data.activeSessions;
+        sessionReadings.value = data.sessionReadings;
     } catch {
     }
 }, 5000);
 
-const chartLabels = computed(() => latestReadings.value.map((r) => {
-    const d = new Date(r.received_at);
-    return d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-}));
+const COLORS = ['#008060', '#2E72D2', '#B98900'];
 
-const chartData = computed(() => ({
-    labels: chartLabels.value,
-    datasets: [
-        {
-            label: 'Drops/min',
-            data: latestReadings.value.map((r) => r.drops_per_minute),
-            borderColor: '#008060',
-            backgroundColor: 'rgba(0, 128, 96, 0.08)',
-            fill: true,
-            tension: 0.3,
-            pointRadius: 2,
-            pointHoverRadius: 4,
-        },
-    ],
-}));
+function chartLabels(readings: Reading[]) {
+    return readings.map((r) => {
+        const d = new Date(r.received_at);
+        return d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    });
+}
+
+function chartData(readings: Reading[], color: string) {
+    return {
+        labels: chartLabels(readings),
+        datasets: [
+            {
+                label: 'DPM',
+                data: readings.map((r) => r.drops_per_minute),
+                borderColor: color,
+                backgroundColor: color + '14',
+                fill: true,
+                tension: 0.3,
+                pointRadius: 1,
+                pointHoverRadius: 3,
+            },
+        ],
+    };
+}
 
 const chartOptions = {
     responsive: true,
     maintainAspectRatio: false,
+    animation: { duration: 300 },
     plugins: {
         legend: { display: false },
         tooltip: { enabled: true, backgroundColor: '#202223' },
@@ -98,13 +113,13 @@ const chartOptions = {
         x: {
             display: true,
             grid: { display: false },
-            ticks: { font: { size: 10 }, color: '#6D7175', maxTicksLimit: 6 },
+            ticks: { font: { size: 9 }, color: '#6D7175', maxTicksLimit: 4 },
         },
         y: {
             display: true,
             beginAtZero: true,
             grid: { color: '#E4E5E7' },
-            ticks: { font: { size: 10 }, color: '#6D7175' },
+            ticks: { font: { size: 9 }, color: '#6D7175', maxTicksLimit: 4 },
         },
     },
     interaction: {
@@ -119,107 +134,99 @@ const chartOptions = {
 
     <AppLayout :breadcrumbs="breadcrumbs">
         <div class="flex flex-col gap-4 p-4">
-            <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <!-- Top stat bar -->
+            <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
                 <Card class="shadow-polaris-card">
-                    <CardHeader class="pb-2">
-                        <CardTitle class="text-sm font-medium text-shopify-ink-muted">Active Sessions</CardTitle>
+                    <CardHeader class="pb-1 pt-3">
+                        <CardTitle class="text-xs font-medium text-shopify-ink-muted uppercase tracking-wide">Active</CardTitle>
                     </CardHeader>
-                    <CardContent>
-                        <div class="text-4xl font-bold text-shopify-ink">{{ activeCount }}</div>
-                        <p class="mt-1 text-xs text-shopify-ink-muted">
-                            {{ activeCount === 1 ? 'session' : 'sessions' }} currently monitoring
-                        </p>
+                    <CardContent class="pb-3">
+                        <div class="text-2xl font-bold text-shopify-ink">{{ activeCount }}</div>
                     </CardContent>
                 </Card>
 
                 <Card class="shadow-polaris-card">
-                    <CardHeader class="pb-2">
-                        <CardTitle class="text-sm font-medium text-shopify-ink-muted">Volume Today</CardTitle>
+                    <CardHeader class="pb-1 pt-3">
+                        <CardTitle class="text-xs font-medium text-shopify-ink-muted uppercase tracking-wide">Volume Today</CardTitle>
                     </CardHeader>
-                    <CardContent>
-                        <div class="text-4xl font-bold text-shopify-ink">{{ todayVolume.toLocaleString() }} <span class="text-lg font-normal text-shopify-ink-muted">ml</span></div>
-                        <p class="mt-1 text-xs text-shopify-ink-muted">total infused across active sessions</p>
+                    <CardContent class="pb-3">
+                        <div class="text-2xl font-bold text-shopify-ink">{{ todayVolume.toLocaleString() }} <span class="text-sm font-normal text-shopify-ink-muted">ml</span></div>
                     </CardContent>
                 </Card>
 
                 <Card class="shadow-polaris-card">
-                    <CardHeader class="pb-2">
-                        <CardTitle class="text-sm font-medium text-shopify-ink-muted">Device Status</CardTitle>
+                    <CardHeader class="pb-1 pt-3">
+                        <CardTitle class="text-xs font-medium text-shopify-ink-muted uppercase tracking-wide">Devices</CardTitle>
                     </CardHeader>
-                    <CardContent>
-                        <div class="space-y-2">
-                            <div v-for="device in devices" :key="device.id" class="flex items-center justify-between rounded px-2 py-1.5 text-sm" :class="device.is_online ? 'bg-shopify-canvas-subdued' : 'bg-red-50'">
-                                <div class="flex items-center gap-2">
-                                    <span class="inline-block h-2 w-2 rounded-full" :class="device.is_online ? 'bg-shopify-green' : 'bg-shopify-critical'"></span>
-                                    <span class="font-medium text-shopify-ink">{{ device.name }}</span>
-                                    <span class="text-xs text-shopify-ink-muted">({{ device.type }})</span>
-                                </div>
-                                <span class="text-xs font-medium uppercase" :class="device.is_online ? 'text-shopify-green' : 'text-shopify-critical'">
-                                    {{ device.is_online ? 'Online' : 'Offline' }}
-                                </span>
-                            </div>
-                        </div>
+                    <CardContent class="pb-3">
+                        <div class="text-2xl font-bold text-shopify-ink">{{ devices.length }}</div>
                     </CardContent>
                 </Card>
 
                 <Card class="shadow-polaris-card">
-                    <CardHeader class="pb-2">
-                        <CardTitle class="text-sm font-medium text-shopify-ink-muted">Live DPM Chart</CardTitle>
+                    <CardHeader class="pb-1 pt-3">
+                        <CardTitle class="text-xs font-medium text-shopify-ink-muted uppercase tracking-wide">Online</CardTitle>
                     </CardHeader>
-                    <CardContent>
-                        <div class="h-48">
-                            <Line v-if="latestReadings.length > 1" :data="chartData" :options="chartOptions" />
-                            <div v-else class="flex h-full items-center justify-center text-sm text-shopify-ink-muted">
-                                Waiting for data from devices...
-                            </div>
-                        </div>
+                    <CardContent class="pb-3">
+                        <div class="text-2xl font-bold text-green-600">{{ devices.filter((d) => d.is_online).length }}</div>
                     </CardContent>
                 </Card>
             </div>
 
-            <Card class="shadow-polaris-card">
-                <CardHeader>
-                    <CardTitle class="text-sm font-medium text-shopify-ink">Active Sessions</CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <div v-if="activeSessions.length === 0" class="py-8 text-center text-sm text-shopify-ink-muted">
-                        No active infusion sessions.
+            <!-- Central Monitor — per-session live charts -->
+            <div v-if="activeSessions.length === 0" class="flex items-center justify-center rounded-lg border-2 border-dashed border-shopify-border-subdued py-20 text-sm text-shopify-ink-muted">
+                No active infusion sessions. <Link href="/admission" class="ml-1 font-medium text-shopify-green underline underline-offset-2">Start a session</Link>
+            </div>
+
+            <div v-else class="grid grid-cols-1 gap-4 lg:grid-cols-3">
+                <div v-for="(session, idx) in activeSessions" :key="session.id" class="flex flex-col gap-3">
+                    <!-- Session header -->
+                    <div class="flex items-center justify-between rounded-lg border border-shopify-border-subdued bg-white px-4 py-2.5 shadow-polaris-card">
+                        <div class="flex items-center gap-3">
+                            <span class="flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold text-white" :style="{ backgroundColor: COLORS[idx % COLORS.length] }">
+                                {{ session.patient?.name?.charAt(0) ?? '?' }}
+                            </span>
+                            <div>
+                                <div class="text-sm font-semibold text-shopify-ink leading-tight">{{ session.patient?.name ?? 'Unknown' }}</div>
+                                <div class="text-xs text-shopify-ink-muted">{{ session.node_device?.name ?? '—' }}</div>
+                            </div>
+                        </div>
+                        <Link :href="`/sessions/${session.id}`" class="rounded px-2 py-1 text-xs font-medium text-shopify-green hover:bg-green-50 transition-colors">
+                            View
+                        </Link>
                     </div>
-                    <div v-else class="overflow-x-auto">
-                        <table class="w-full text-left text-sm">
-                            <thead>
-                                <tr class="border-b border-shopify-border-subdued text-xs font-semibold uppercase text-shopify-ink-muted">
-                                    <th class="px-3 py-2">ID</th>
-                                    <th class="px-3 py-2">Patient</th>
-                                    <th class="px-3 py-2">Node</th>
-                                    <th class="px-3 py-2">Target</th>
-                                    <th class="px-3 py-2">Infused</th>
-                                    <th class="px-3 py-2">Progress</th>
-                                    <th class="px-3 py-2">Started</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr v-for="session in activeSessions" :key="session.id" class="border-b border-shopify-border-subdued hover:bg-shopify-canvas-subdued">
-                                    <td class="px-3 py-2 font-mono text-xs">{{ session.id }}</td>
-                                    <td class="px-3 py-2 font-medium">{{ session.patient?.name ?? '—' }}</td>
-                                    <td class="px-3 py-2 text-shopify-ink-muted">{{ session.node_device?.name ?? '—' }}</td>
-                                    <td class="px-3 py-2">{{ Number(session.target_volume_ml).toLocaleString() }} ml</td>
-                                    <td class="px-3 py-2">{{ Number(session.total_infused_ml).toFixed(1) }} ml</td>
-                                    <td class="px-3 py-2">
-                                        <div class="flex items-center gap-2">
-                                            <div class="h-2 w-24 overflow-hidden rounded-full bg-shopify-border-subdued">
-                                                <div class="h-full rounded-full bg-shopify-green transition-all" :style="{ width: Math.min(100, (Number(session.total_infused_ml) / Number(session.target_volume_ml)) * 100) + '%' }"></div>
-                                            </div>
-                                            <span class="text-xs text-shopify-ink-muted">{{ Math.round((Number(session.total_infused_ml) / Number(session.target_volume_ml)) * 100) }}%</span>
-                                        </div>
-                                    </td>
-                                    <td class="px-3 py-2 text-xs text-shopify-ink-muted">{{ new Date(session.started_at).toLocaleString() }}</td>
-                                </tr>
-                            </tbody>
-                        </table>
+
+                    <!-- Live chart -->
+                    <Card class="shadow-polaris-card flex-1">
+                        <CardContent class="p-3">
+                            <div class="h-36">
+                                <Line
+                                    v-if="(sessionReadings[session.id]?.length ?? 0) > 1"
+                                    :data="chartData(sessionReadings[session.id] ?? [], COLORS[idx % COLORS.length])"
+                                    :options="chartOptions"
+                                />
+                                <div v-else class="flex h-full items-center justify-center text-xs text-shopify-ink-muted">
+                                    Awaiting data...
+                                </div>
+                            </div>
+                        </CardContent>
+                    </Card>
+
+                    <!-- Info bar -->
+                    <div class="rounded-lg border border-shopify-border-subdued bg-white px-4 py-2.5 shadow-polaris-card">
+                        <div class="flex items-center justify-between text-xs text-shopify-ink-muted">
+                            <span>Target <strong class="text-shopify-ink">{{ Number(session.target_volume_ml).toLocaleString() }} ml</strong></span>
+                            <span>Infused <strong class="text-shopify-ink">{{ Number(session.total_infused_ml).toFixed(1) }} ml</strong></span>
+                            <span class="font-semibold" :class="Math.round((Number(session.total_infused_ml) / Number(session.target_volume_ml)) * 100) >= 100 ? 'text-shopify-critical' : 'text-shopify-green'">
+                                {{ Math.round((Number(session.total_infused_ml) / Number(session.target_volume_ml)) * 100) }}%
+                            </span>
+                        </div>
+                        <div class="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-shopify-border-subdued">
+                            <div class="h-full rounded-full transition-all duration-500" :style="{ width: Math.min(100, (Number(session.total_infused_ml) / Number(session.target_volume_ml)) * 100) + '%', backgroundColor: COLORS[idx % COLORS.length] }"></div>
+                        </div>
                     </div>
-                </CardContent>
-            </Card>
+                </div>
+            </div>
         </div>
     </AppLayout>
 </template>

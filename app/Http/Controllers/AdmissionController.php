@@ -12,10 +12,23 @@ class AdmissionController extends Controller
 {
     public function index()
     {
+        $activeNodeIds = Session::where('status', 'active')
+            ->whereNotNull('node_device_id')
+            ->pluck('node_device_id')
+            ->toArray();
+
         $gateways = Device::where('type', 'gateway')
             ->where('status', 'active')
-            ->with('nodes')
-            ->get();
+            ->with(['nodes' => function ($q) use ($activeNodeIds) {
+                $q->where('status', 'active');
+            }])
+            ->get()
+            ->map(function ($gateway) use ($activeNodeIds) {
+                $gateway->nodes->each(function ($node) use ($activeNodeIds) {
+                    $node->in_use = in_array($node->id, $activeNodeIds);
+                });
+                return $gateway;
+            });
 
         return Inertia::render('Admission/Index', [
             'gateways' => $gateways,
@@ -31,7 +44,15 @@ class AdmissionController extends Controller
             'patient_gender' => 'nullable|string|in:Male,Female',
             'patient_phone' => 'nullable|string|max:20',
             'gateway_device_id' => 'required|exists:devices,id',
-            'node_device_id' => 'required|exists:devices,id',
+            'node_device_id' => [
+                'required',
+                'exists:devices,id',
+                function ($attribute, $value, $fail) {
+                    if (Session::where('node_device_id', $value)->where('status', 'active')->exists()) {
+                        $fail('This node is already assigned to an active session.');
+                    }
+                },
+            ],
             'target_volume_ml' => 'required|numeric|min:1|max:999999',
             'drop_factor' => 'required|integer|min:1|max:100',
         ]);

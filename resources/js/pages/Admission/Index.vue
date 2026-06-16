@@ -15,6 +15,7 @@ const breadcrumbs: BreadcrumbItem[] = [
 interface NodeDevice {
     id: number;
     name: string;
+    in_use?: boolean;
 }
 
 interface Gateway {
@@ -46,12 +47,20 @@ const selectedGateway = computed(() => props.gateways.find((g) => g.id === form.
 
 const availableNodes = computed(() => selectedGateway.value?.nodes ?? []);
 
+const freeNodes = computed(() => availableNodes.value.filter((n) => !n.in_use));
+
 const canSubmit = computed(
-    () => form.value.patient_name && form.value.gateway_device_id && form.value.node_device_id && form.value.target_volume_ml > 0,
+    () =>
+        form.value.patient_name &&
+        form.value.gateway_device_id &&
+        form.value.node_device_id &&
+        form.value.target_volume_ml > 0 &&
+        !availableNodes.value.find((n) => n.id === form.value.node_device_id)?.in_use,
 );
 
 function onGatewayChange() {
-    form.value.node_device_id = availableNodes.value.length > 0 ? availableNodes.value[0].id : null;
+    const firstFree = freeNodes.value.length > 0 ? freeNodes.value[0] : availableNodes.value[0];
+    form.value.node_device_id = firstFree?.id ?? null;
 }
 
 function submit() {
@@ -142,9 +151,12 @@ function submit() {
                                     <Label for="node_device_id">Assigned Node <span class="text-shopify-ink-muted">(required)</span></Label>
                                     <select id="node_device_id" v-model="form.node_device_id" class="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50">
                                         <option v-if="availableNodes.length === 0" :value="null">No nodes available</option>
-                                        <option v-for="node in availableNodes" :key="node.id" :value="node.id">{{ node.name }}</option>
+                                        <option v-for="node in availableNodes" :key="node.id" :value="node.id" :disabled="node.in_use">
+                                            {{ node.name }}{{ node.in_use ? ' (in use)' : '' }}
+                                        </option>
                                     </select>
                                     <p v-if="errors.node_device_id" class="text-xs text-shopify-critical">{{ errors.node_device_id }}</p>
+                                    <p v-if="freeNodes.length === 0 && availableNodes.length > 0" class="text-xs text-shopify-critical">All nodes are currently in use in active sessions.</p>
                                 </div>
                             </div>
                         </div>

@@ -12,7 +12,9 @@ class DashboardController extends Controller
 {
     public function index()
     {
-        $activeSessions = Session::where('status', 'active')->with('patient', 'gatewayDevice', 'nodeDevice')->get();
+        $activeSessions = Session::where('status', 'active')
+            ->with('patient', 'gatewayDevice', 'nodeDevice')
+            ->get();
 
         $activeCount = $activeSessions->count();
 
@@ -22,14 +24,7 @@ class DashboardController extends Controller
             $q->where('status', 'active');
         })->whereDate('received_at', today())->sum('calculated_volume_ml');
 
-        $latestReadings = collect();
-        if ($activeSessions->isNotEmpty()) {
-            $latestSession = $activeSessions->first();
-            $latestReadings = SessionReading::where('infusion_session_id', $latestSession->id)
-                ->where('received_at', '>=', now()->subMinutes(30))
-                ->orderBy('received_at')
-                ->get(['drops_per_minute', 'received_at']);
-        }
+        $sessionReadings = $this->getSessionReadings($activeSessions);
 
         return Inertia::render('Dashboard', [
             'activeSessions' => $activeSessions,
@@ -37,13 +32,16 @@ class DashboardController extends Controller
             'totalDevices' => $devices->count(),
             'devices' => $devices,
             'todayVolume' => round($todayVolume, 2),
-            'latestReadings' => $latestReadings,
+            'sessionReadings' => $sessionReadings,
         ]);
     }
 
     public function data()
     {
-        $activeSessions = Session::where('status', 'active')->with('patient', 'gatewayDevice')->get();
+        $activeSessions = Session::where('status', 'active')
+            ->with('patient', 'gatewayDevice', 'nodeDevice')
+            ->get();
+
         $activeCount = $activeSessions->count();
 
         $todayVolume = SessionReading::whereHas('session', function ($q) {
@@ -61,23 +59,26 @@ class DashboardController extends Controller
             ];
         });
 
-        $latestReadings = collect();
-        if ($activeSessions->isNotEmpty()) {
-            $latestSession = $activeSessions->first();
-            $latestReadings = SessionReading::where('infusion_session_id', $latestSession->id)
-                ->where('received_at', '>=', now()->subMinutes(30))
-                ->orderBy('received_at')
-                ->get(['drops_per_minute', 'received_at']);
-        }
-
-        $activeSessions->load('patient', 'gatewayDevice', 'nodeDevice');
+        $sessionReadings = $this->getSessionReadings($activeSessions);
 
         return response()->json([
             'activeCount' => $activeCount,
             'todayVolume' => round($todayVolume, 2),
             'devices' => $devices,
-            'latestReadings' => $latestReadings,
+            'sessionReadings' => $sessionReadings,
             'activeSessions' => $activeSessions,
         ]);
+    }
+
+    private function getSessionReadings($activeSessions)
+    {
+        return $activeSessions->mapWithKeys(function ($session) {
+            $readings = SessionReading::where('infusion_session_id', $session->id)
+                ->where('received_at', '>=', now()->subMinutes(30))
+                ->orderBy('received_at')
+                ->get(['drops_per_minute', 'received_at']);
+
+            return [$session->id => $readings];
+        });
     }
 }
