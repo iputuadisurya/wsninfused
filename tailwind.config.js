@@ -12,7 +12,7 @@ export default {
     theme: {
         extend: {
             fontFamily: {
-                sans: ['Instrument Sans', ...defaultTheme.fontFamily.sans],
+                sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', ...defaultTheme.fontFamily.sans],
             },
             borderRadius: {
                 lg: 'var(--radius)',
@@ -70,6 +70,35 @@ export default {
                     border: 'hsl(var(--sidebar-border))',
                     ring: 'hsl(var(--sidebar-ring))',
                 },
+                shopify: {
+                    green: '#008060',
+                    'green-hover': '#00A47C',
+                    ink: '#202223',
+                    'ink-muted': '#6D7175',
+                    canvas: '#FFFFFF',
+                    'canvas-subdued': '#F6F6F7',
+                    border: '#C9CCCF',
+                    'border-subdued': '#E4E5E7',
+                    critical: '#D82C0D',
+                    warning: '#FFC453',
+                    highlight: '#5BCDDA',
+                },
+            },
+            spacing: {
+                '4px': '4px',
+                '8px': '8px',
+                '12px': '12px',
+                '16px': '16px',
+                '20px': '20px',
+                '24px': '24px',
+                '32px': '32px',
+                '40px': '40px',
+                '48px': '48px',
+                '64px': '64px',
+            },
+            boxShadow: {
+                'polaris-card': '0 1px 3px rgba(63,63,68,0.15), 0 0 0 1px rgba(63,63,68,0.05)',
+                'polaris-elevated': '0 4px 16px rgba(63,63,68,0.15)',
             },
         },
     },
