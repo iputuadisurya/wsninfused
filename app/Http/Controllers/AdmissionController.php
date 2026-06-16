@@ -12,7 +12,7 @@ class AdmissionController extends Controller
 {
     public function index()
     {
-        $activeNodeIds = Session::where('status', 'active')
+        $activeNodeIds = Session::whereIn('status', ['active', 'alarm'])
             ->whereNotNull('node_device_id')
             ->pluck('node_device_id')
             ->toArray();
@@ -47,7 +47,7 @@ class AdmissionController extends Controller
                 'required',
                 'exists:devices,id',
                 function ($attribute, $value, $fail) {
-                    if (Session::where('node_device_id', $value)->where('status', 'active')->exists()) {
+                    if (Session::where('node_device_id', $value)->whereIn('status', ['active', 'alarm'])->exists()) {
                         $fail('This node is already assigned to an active session.');
                     }
                 },

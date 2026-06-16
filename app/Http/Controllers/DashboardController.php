@@ -21,7 +21,10 @@ class DashboardController extends Controller
             $q->whereIn('status', ['active', 'alarm']);
         })->whereDate('received_at', today())->sum('calculated_volume_ml');
 
-        $recentAlarmIds = SessionAlarm::where('created_at', '>=', now()->subMinutes(5))
+        $recentAlarmIds = SessionAlarm::whereHas('session', function ($q) {
+                $q->whereIn('status', ['active', 'alarm']);
+            })
+            ->where('created_at', '>=', now()->subMinutes(5))
             ->pluck('id')
             ->toArray();
 
@@ -54,7 +57,10 @@ class DashboardController extends Controller
             $q->whereIn('status', ['active', 'alarm']);
         })->whereDate('received_at', today())->sum('calculated_volume_ml');
 
-        $recentAlarmIds = SessionAlarm::where('created_at', '>=', now()->subMinutes(5))
+        $recentAlarmIds = SessionAlarm::whereHas('session', function ($q) {
+                $q->whereIn('status', ['active', 'alarm']);
+            })
+            ->where('created_at', '>=', now()->subMinutes(5))
             ->pluck('id')
             ->toArray();
 

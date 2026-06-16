@@ -101,6 +101,8 @@ class SimulateInfusion extends Command
                             'message' => "Target volume {$session->target_volume_ml}ml reached. Total infused: {$session->total_infused_ml}ml.",
                         ]);
 
+                        $session->update(['status' => 'alarm']);
+
                         $this->warn("   ⚠ Session #{$session->id} — target volume reached!");
                     }
                 }

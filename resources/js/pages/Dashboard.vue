@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Line } from 'vue-chartjs';
 import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Filler } from 'chart.js';
 import { useIntervalFn } from '@vueuse/core';
-import { ref } from 'vue';
+import { ref, onUnmounted } from 'vue';
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Filler);
 
@@ -66,8 +66,10 @@ const activeCount = ref(props.activeCount);
 const todayVolume = ref(props.todayVolume);
 const devices = ref<Device[]>(props.devices);
 const knownAlarmIds = ref<Set<number>>(new Set(props.recentAlarmIds));
+const snoozedUntil = ref(0);
+let alarmInterval: ReturnType<typeof setInterval> | null = null;
 
-function playAlarmSound() {
+function beep() {
     try {
         const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
         for (let i = 0; i < 3; i++) {
@@ -86,6 +88,50 @@ function playAlarmSound() {
     }
 }
 
+function startAlarm() {
+    if (alarmInterval) return;
+    beep();
+    alarmInterval = setInterval(beep, 3000);
+}
+
+function stopAlarm() {
+    if (alarmInterval) {
+        clearInterval(alarmInterval);
+        alarmInterval = null;
+    }
+}
+
+const snoozeRemaining = (): number => {
+    const left = Math.ceil((snoozedUntil.value - Date.now()) / 1000);
+    return Math.max(0, left);
+};
+
+const isSnoozed = (): boolean => Date.now() < snoozedUntil.value;
+
+let tickInterval: ReturnType<typeof setInterval> | null = null;
+const tick = ref(0);
+
+function muteAlarm() {
+    stopAlarm();
+    snoozedUntil.value = Date.now() + 120000;
+    if (!tickInterval) {
+        tickInterval = setInterval(() => {
+            if (isSnoozed()) {
+                tick.value++;
+            } else {
+                clearInterval(tickInterval!);
+                tickInterval = null;
+                tick.value = 0;
+            }
+        }, 1000);
+    }
+}
+
+onUnmounted(() => {
+    stopAlarm();
+    if (tickInterval) clearInterval(tickInterval);
+});
+
 useIntervalFn(async () => {
     try {
         const res = await fetch('/dashboard/data');
@@ -98,9 +144,14 @@ useIntervalFn(async () => {
         if (data.recentAlarmIds?.length) {
             const newIds = data.recentAlarmIds.filter((id: number) => !knownAlarmIds.value.has(id));
             if (newIds.length > 0) {
-                playAlarmSound();
                 newIds.forEach((id: number) => knownAlarmIds.value.add(id));
+                if (!isSnoozed()) {
+                    startAlarm();
+                }
             }
+        } else {
+            stopAlarm();
+            snoozedUntil.value = 0;
         }
     } catch {
     }
@@ -213,6 +264,19 @@ function completeSession(session: SessionSummary) {
                         <div class="text-2xl font-bold text-green-600">{{ devices.filter((d) => d.is_online).length }}</div>
                     </CardContent>
                 </Card>
+            </div>
+
+            <!-- Alarm bar -->
+            <div v-if="alarmInterval || isSnoozed()" class="flex items-center justify-between rounded-lg border px-4 py-2 shadow-polaris-card" :class="alarmInterval ? 'border-red-300 bg-red-50' : 'border-shopify-border-subdued bg-white'">
+                <div class="flex items-center gap-2 text-sm">
+                    <span v-if="alarmInterval" class="inline-block h-2.5 w-2.5 animate-pulse rounded-full bg-shopify-critical"></span>
+                    <span :class="alarmInterval ? 'text-shopify-critical font-medium' : 'text-shopify-ink-muted'">
+                        {{ alarmInterval ? 'Alarm active' : 'Alarm snoozed (' + snoozeRemaining() + 's)' }}
+                    </span>
+                </div>
+                <button v-if="alarmInterval" @click="muteAlarm" class="rounded bg-shopify-border-subdued px-3 py-1 text-xs font-medium text-shopify-ink transition-colors hover:bg-gray-200">
+                    Snooze 120s
+                </button>
             </div>
 
             <!-- Central Monitor — always 3 slots, one per node -->
