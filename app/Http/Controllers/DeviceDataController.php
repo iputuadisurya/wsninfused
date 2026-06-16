@@ -35,21 +35,21 @@ class DeviceDataController extends Controller
             $session = Session::find($validated['session_id']);
         }
 
-        if (!$session || !$session->status === 'active') {
-            $nodeDevice = $device;
-            $gateway = $nodeDevice->gateway;
+        if (!$session || $session->status !== 'active') {
+            $session = Session::where('node_device_id', $device->id)
+                ->where('status', 'active')
+                ->latest()
+                ->first();
+        }
+
+        if (!$session) {
+            $gateway = $device->gateway;
             if ($gateway) {
                 $session = Session::where('gateway_device_id', $gateway->id)
                     ->where('status', 'active')
                     ->latest()
                     ->first();
             }
-        }
-
-        if (!$session) {
-            $session = Session::whereHas('gatewayDevice.nodes', function ($q) use ($device) {
-                $q->where('id', $device->id);
-            })->where('status', 'active')->latest()->first();
         }
 
         if (!$session) {

@@ -13,6 +13,7 @@ class Session extends Model
     protected $fillable = [
         'patient_id',
         'gateway_device_id',
+        'node_device_id',
         'target_volume_ml',
         'total_infused_ml',
         'drop_factor',
@@ -40,6 +41,11 @@ class Session extends Model
     public function gatewayDevice(): BelongsTo
     {
         return $this->belongsTo(Device::class, 'gateway_device_id');
+    }
+
+    public function nodeDevice(): BelongsTo
+    {
+        return $this->belongsTo(Device::class, 'node_device_id');
     }
 
     public function readings(): HasMany

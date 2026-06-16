@@ -13,6 +13,7 @@ interface Session {
     id: number;
     patient: { name: string } | null;
     gateway_device: { name: string };
+    node_device: { name: string } | null;
     target_volume_ml: string;
     total_infused_ml: string;
     drop_factor: number;
@@ -77,7 +78,8 @@ function goToPage(page: number) {
                                 <tr class="border-b border-shopify-border-subdued bg-shopify-canvas-subdued text-xs font-semibold uppercase text-shopify-ink-muted">
                                     <th class="px-4 py-2.5">ID</th>
                                     <th class="px-4 py-2.5">Patient</th>
-                                    <th class="px-4 py-2.5">Device</th>
+                                    <th class="px-4 py-2.5">Gateway</th>
+                                    <th class="px-4 py-2.5">Node</th>
                                     <th class="px-4 py-2.5">Target</th>
                                     <th class="px-4 py-2.5">Infused</th>
                                     <th class="px-4 py-2.5">Status</th>
@@ -92,6 +94,7 @@ function goToPage(page: number) {
                                     <td class="px-4 py-2.5 font-mono text-xs">{{ session.id }}</td>
                                     <td class="px-4 py-2.5 font-medium">{{ session.patient?.name ?? '—' }}</td>
                                     <td class="px-4 py-2.5 text-shopify-ink-muted">{{ session.gateway_device?.name ?? '—' }}</td>
+                                    <td class="px-4 py-2.5 text-shopify-ink-muted">{{ session.node_device?.name ?? '—' }}</td>
                                     <td class="px-4 py-2.5">{{ Number(session.target_volume_ml).toLocaleString() }} ml</td>
                                     <td class="px-4 py-2.5">{{ Number(session.total_infused_ml).toFixed(1) }} ml</td>
                                     <td class="px-4 py-2.5">
@@ -108,7 +111,7 @@ function goToPage(page: number) {
                                     </td>
                                 </tr>
                                 <tr v-if="sessions.data.length === 0">
-                                    <td colspan="10" class="px-4 py-8 text-center text-sm text-shopify-ink-muted">No sessions found.</td>
+                                    <td colspan="11" class="px-4 py-8 text-center text-sm text-shopify-ink-muted">No sessions found.</td>
                                 </tr>
                             </tbody>
                         </table>

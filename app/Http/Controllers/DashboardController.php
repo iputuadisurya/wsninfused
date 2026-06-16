@@ -12,7 +12,7 @@ class DashboardController extends Controller
 {
     public function index()
     {
-        $activeSessions = Session::where('status', 'active')->with('patient', 'gatewayDevice')->get();
+        $activeSessions = Session::where('status', 'active')->with('patient', 'gatewayDevice', 'nodeDevice')->get();
 
         $activeCount = $activeSessions->count();
 
@@ -69,6 +69,8 @@ class DashboardController extends Controller
                 ->orderBy('received_at')
                 ->get(['drops_per_minute', 'received_at']);
         }
+
+        $activeSessions->load('patient', 'gatewayDevice', 'nodeDevice');
 
         return response()->json([
             'activeCount' => $activeCount,

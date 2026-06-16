@@ -25,6 +25,7 @@ class SessionSeeder extends Seeder
         $session = Session::create([
             'patient_id' => $patient->id,
             'gateway_device_id' => $gateway->id,
+            'node_device_id' => $nodes->first()->id,
             'target_volume_ml' => 500,
             'total_infused_ml' => 0,
             'drop_factor' => 20,

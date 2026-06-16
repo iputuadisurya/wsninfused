@@ -42,8 +42,15 @@ class SimulateInfusion extends Command
         $count = 0;
 
         while (true) {
-            $sessions->each(function (Session $session) use ($nodes, $interval, &$count) {
-                $node = $nodes->random();
+            $nodes->each(function (Device $node) use ($interval, &$count) {
+                $session = Session::where('node_device_id', $node->id)
+                    ->where('status', 'active')
+                    ->latest()
+                    ->first();
+
+                if (!$session) {
+                    return;
+                }
 
                 $baseDpm = 35;
                 $noise = rand(-8, 8);
@@ -53,7 +60,7 @@ class SimulateInfusion extends Command
 
                 $now = now();
 
-                $reading = SessionReading::create([
+                SessionReading::create([
                     'infusion_session_id' => $session->id,
                     'node_device_id' => $node->id,
                     'drops_per_minute' => $dpm,

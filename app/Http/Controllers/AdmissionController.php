@@ -14,6 +14,7 @@ class AdmissionController extends Controller
     {
         $gateways = Device::where('type', 'gateway')
             ->where('status', 'active')
+            ->with('nodes')
             ->get();
 
         return Inertia::render('Admission/Index', [
@@ -30,6 +31,7 @@ class AdmissionController extends Controller
             'patient_gender' => 'nullable|string|in:Male,Female',
             'patient_phone' => 'nullable|string|max:20',
             'gateway_device_id' => 'required|exists:devices,id',
+            'node_device_id' => 'required|exists:devices,id',
             'target_volume_ml' => 'required|numeric|min:1|max:999999',
             'drop_factor' => 'required|integer|min:1|max:100',
         ]);
@@ -49,6 +51,7 @@ class AdmissionController extends Controller
         $session = Session::create([
             'patient_id' => $patient->id,
             'gateway_device_id' => $validated['gateway_device_id'],
+            'node_device_id' => $validated['node_device_id'],
             'target_volume_ml' => $validated['target_volume_ml'],
             'drop_factor' => $validated['drop_factor'],
             'status' => 'active',

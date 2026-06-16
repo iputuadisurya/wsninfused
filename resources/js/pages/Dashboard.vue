@@ -28,6 +28,7 @@ interface Session {
     id: number;
     patient: { name: string };
     gateway_device_id: number;
+    node_device: { name: string } | null;
     target_volume_ml: string;
     total_infused_ml: string;
     status: string;
@@ -190,6 +191,7 @@ const chartOptions = {
                                 <tr class="border-b border-shopify-border-subdued text-xs font-semibold uppercase text-shopify-ink-muted">
                                     <th class="px-3 py-2">ID</th>
                                     <th class="px-3 py-2">Patient</th>
+                                    <th class="px-3 py-2">Node</th>
                                     <th class="px-3 py-2">Target</th>
                                     <th class="px-3 py-2">Infused</th>
                                     <th class="px-3 py-2">Progress</th>
@@ -200,6 +202,7 @@ const chartOptions = {
                                 <tr v-for="session in activeSessions" :key="session.id" class="border-b border-shopify-border-subdued hover:bg-shopify-canvas-subdued">
                                     <td class="px-3 py-2 font-mono text-xs">{{ session.id }}</td>
                                     <td class="px-3 py-2 font-medium">{{ session.patient?.name ?? '—' }}</td>
+                                    <td class="px-3 py-2 text-shopify-ink-muted">{{ session.node_device?.name ?? '—' }}</td>
                                     <td class="px-3 py-2">{{ Number(session.target_volume_ml).toLocaleString() }} ml</td>
                                     <td class="px-3 py-2">{{ Number(session.total_infused_ml).toFixed(1) }} ml</td>
                                     <td class="px-3 py-2">

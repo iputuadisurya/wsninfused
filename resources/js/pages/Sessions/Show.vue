@@ -24,6 +24,7 @@ interface Session {
     id: number;
     patient: { name: string; mr_number: string } | null;
     gateway_device: { name: string } | null;
+    node_device: { name: string } | null;
     target_volume_ml: string;
     total_infused_ml: string;
     drop_factor: number;
@@ -155,7 +156,8 @@ function statusBadge(status: string) {
                         <div class="space-y-1 text-sm">
                             <p><span class="text-shopify-ink-muted">Name:</span> {{ session.patient?.name ?? '—' }}</p>
                             <p><span class="text-shopify-ink-muted">MR:</span> {{ session.patient?.mr_number ?? '—' }}</p>
-                            <p><span class="text-shopify-ink-muted">Device:</span> {{ session.gateway_device?.name ?? '—' }}</p>
+                            <p><span class="text-shopify-ink-muted">Gateway:</span> {{ session.gateway_device?.name ?? '—' }}</p>
+                            <p><span class="text-shopify-ink-muted">Node:</span> {{ session.node_device?.name ?? '—' }}</p>
                             <p><span class="text-shopify-ink-muted">Drop Factor:</span> {{ session.drop_factor }} drops/ml</p>
                         </div>
                     </CardContent>

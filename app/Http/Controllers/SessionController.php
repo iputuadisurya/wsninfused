@@ -9,7 +9,7 @@ class SessionController extends Controller
 {
     public function index()
     {
-        $sessions = Session::with('patient', 'gatewayDevice')
+        $sessions = Session::with('patient', 'gatewayDevice', 'nodeDevice')
             ->withCount('readings', 'alarms')
             ->orderBy('created_at', 'desc')
             ->paginate(15);
@@ -21,7 +21,7 @@ class SessionController extends Controller
 
     public function show(Session $session)
     {
-        $session->load('patient', 'gatewayDevice', 'alarms.acknowledgedBy');
+        $session->load('patient', 'gatewayDevice', 'nodeDevice', 'alarms.acknowledgedBy');
 
         $readings = $session->readings()
             ->orderBy('received_at', 'desc')

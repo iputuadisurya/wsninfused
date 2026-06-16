@@ -12,9 +12,15 @@ const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Admission', href: '/admission' },
 ];
 
+interface NodeDevice {
+    id: number;
+    name: string;
+}
+
 interface Gateway {
     id: number;
     name: string;
+    nodes: NodeDevice[];
 }
 
 const props = defineProps<{
@@ -28,6 +34,7 @@ const form = ref({
     patient_gender: '',
     patient_phone: '',
     gateway_device_id: props.gateways.length > 0 ? props.gateways[0].id : null,
+    node_device_id: null as number | null,
     target_volume_ml: 500,
     drop_factor: 20,
 });
@@ -35,7 +42,17 @@ const form = ref({
 const errors = ref<Record<string, string>>({});
 const processing = ref(false);
 
-const canSubmit = computed(() => form.value.patient_name && form.value.gateway_device_id && form.value.target_volume_ml > 0);
+const selectedGateway = computed(() => props.gateways.find((g) => g.id === form.value.gateway_device_id));
+
+const availableNodes = computed(() => selectedGateway.value?.nodes ?? []);
+
+const canSubmit = computed(
+    () => form.value.patient_name && form.value.gateway_device_id && form.value.node_device_id && form.value.target_volume_ml > 0,
+);
+
+function onGatewayChange() {
+    form.value.node_device_id = availableNodes.value.length > 0 ? availableNodes.value[0].id : null;
+}
 
 function submit() {
     if (!canSubmit.value || processing.value) return;
@@ -52,6 +69,7 @@ function submit() {
                 patient_gender: '',
                 patient_phone: '',
                 gateway_device_id: props.gateways.length > 0 ? props.gateways[0].id : null,
+                node_device_id: null,
                 target_volume_ml: 500,
                 drop_factor: 20,
             };
@@ -115,10 +133,18 @@ function submit() {
                             <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
                                 <div class="space-y-1.5">
                                     <Label for="gateway_device_id">Gateway Device <span class="text-shopify-ink-muted">(required)</span></Label>
-                                    <select id="gateway_device_id" v-model="form.gateway_device_id" class="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50">
+                                    <select id="gateway_device_id" v-model="form.gateway_device_id" @change="onGatewayChange" class="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50">
                                         <option v-for="g in gateways" :key="g.id" :value="g.id">{{ g.name }}</option>
                                     </select>
                                     <p v-if="errors.gateway_device_id" class="text-xs text-shopify-critical">{{ errors.gateway_device_id }}</p>
+                                </div>
+                                <div class="space-y-1.5">
+                                    <Label for="node_device_id">Assigned Node <span class="text-shopify-ink-muted">(required)</span></Label>
+                                    <select id="node_device_id" v-model="form.node_device_id" class="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50">
+                                        <option v-if="availableNodes.length === 0" :value="null">No nodes available</option>
+                                        <option v-for="node in availableNodes" :key="node.id" :value="node.id">{{ node.name }}</option>
+                                    </select>
+                                    <p v-if="errors.node_device_id" class="text-xs text-shopify-critical">{{ errors.node_device_id }}</p>
                                 </div>
                             </div>
                         </div>
