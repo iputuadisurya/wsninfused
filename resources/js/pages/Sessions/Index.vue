@@ -47,8 +47,18 @@ function statusBadge(status: string) {
     return map[status] || 'bg-gray-50 text-shopify-ink-muted';
 }
 
+function canComplete(session: Session) {
+    return session.status === 'active' && Number(session.total_infused_ml) >= Number(session.target_volume_ml);
+}
+
+function completeSession(session: Session) {
+    if (confirm('Target volume reached. Complete this session?')) {
+        router.post(`/sessions/${session.id}/end`, {}, { preserveScroll: true });
+    }
+}
+
 function endSession(session: Session) {
-    if (confirm('End this infusion session?')) {
+    if (confirm('End this infusion session early?')) {
         router.post(`/sessions/${session.id}/end`, {}, { preserveScroll: true });
     }
 }
@@ -107,7 +117,8 @@ function goToPage(page: number) {
                                     <td class="px-4 py-2.5 text-xs text-shopify-ink-muted">{{ new Date(session.started_at).toLocaleString() }}</td>
                                     <td class="px-4 py-2.5 text-right">
                                         <button @click="router.get(`/sessions/${session.id}`)" class="mr-2 text-xs font-medium text-shopify-green hover:underline">View</button>
-                                        <button v-if="session.status === 'active'" @click="endSession(session)" class="text-xs font-medium text-shopify-critical hover:underline">End</button>
+                                        <button v-if="canComplete(session)" @click="completeSession(session)" class="rounded bg-shopify-green px-2.5 py-1 text-xs font-medium text-white hover:bg-[#00A47C]">Complete</button>
+                                        <button v-else-if="session.status === 'active'" @click="endSession(session)" class="text-xs font-medium text-shopify-critical hover:underline">End</button>
                                     </td>
                                 </tr>
                                 <tr v-if="sessions.data.length === 0">

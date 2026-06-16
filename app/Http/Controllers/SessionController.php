@@ -43,7 +43,7 @@ class SessionController extends Controller
 
     public function endSession(Session $session)
     {
-        if ($session->status === 'active') {
+        if (in_array($session->status, ['active', 'alarm'])) {
             $session->update([
                 'status' => 'completed',
                 'ended_at' => now(),
