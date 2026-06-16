@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Line } from 'vue-chartjs';
 import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Filler } from 'chart.js';
 import { useIntervalFn } from '@vueuse/core';
-import { ref, onUnmounted } from 'vue';
+import { ref, computed, onMounted, onUnmounted } from 'vue';
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Filler);
 
@@ -159,6 +159,24 @@ useIntervalFn(async () => {
 
 const COLORS = ['#008060', '#2E72D2', '#B98900'];
 
+const themeKey = ref(0);
+
+function cssVar(name: string, fallback = '#000'): string {
+    const val = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    if (!val) return fallback;
+    const parts = val.split(/\s+/).filter(Boolean);
+    if (parts.length === 3) {
+        return `hsl(${parts[0]} ${parts[1]} ${parts[2]})`;
+    }
+    return fallback;
+}
+
+onMounted(() => {
+    const observer = new MutationObserver(() => { themeKey.value++; });
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    onUnmounted(() => observer.disconnect());
+});
+
 function chartLabels(readings: Reading[]) {
     return readings.map((r) => {
         const d = new Date(r.received_at);
@@ -184,32 +202,32 @@ function chartData(readings: Reading[], color: string) {
     };
 }
 
-const chartOptions = {
+const chartOptions = computed(() => ({
     responsive: true,
     maintainAspectRatio: false,
     animation: { duration: 300 },
     plugins: {
         legend: { display: false },
-        tooltip: { enabled: true, backgroundColor: '#202223' },
+        tooltip: { enabled: true, backgroundColor: cssVar('--card', '#202223') },
     },
     scales: {
         x: {
             display: true,
             grid: { display: false },
-            ticks: { font: { size: 9 }, color: '#6D7175', maxTicksLimit: 4 },
+            ticks: { font: { size: 9 }, color: cssVar('--muted-foreground', '#6D7175'), maxTicksLimit: 4 },
         },
         y: {
             display: true,
             beginAtZero: true,
-            grid: { color: '#E4E5E7' },
-            ticks: { font: { size: 9 }, color: '#6D7175', maxTicksLimit: 4 },
+            grid: { color: cssVar('--border', '#E4E5E7') },
+            ticks: { font: { size: 9 }, color: cssVar('--muted-foreground', '#6D7175'), maxTicksLimit: 4 },
         },
     },
     interaction: {
         intersect: false,
         mode: 'index' as const,
     },
-};
+}));
 
 function canComplete(session: SessionSummary) {
     return (session.status === 'active' || session.status === 'alarm') && session.total_infused_ml >= session.target_volume_ml;
@@ -231,50 +249,50 @@ function completeSession(session: SessionSummary) {
             <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
                 <Card class="shadow-polaris-card">
                     <CardHeader class="pb-1 pt-3">
-                        <CardTitle class="text-xs font-medium text-shopify-ink-muted uppercase tracking-wide">Active</CardTitle>
+                        <CardTitle class="text-xs font-medium text-muted-foreground uppercase tracking-wide">Active</CardTitle>
                     </CardHeader>
                     <CardContent class="pb-3">
-                        <div class="text-2xl font-bold text-shopify-ink">{{ activeCount }}</div>
+                        <div class="text-2xl font-bold text-card-foreground">{{ activeCount }}</div>
                     </CardContent>
                 </Card>
 
                 <Card class="shadow-polaris-card">
                     <CardHeader class="pb-1 pt-3">
-                        <CardTitle class="text-xs font-medium text-shopify-ink-muted uppercase tracking-wide">Volume Today</CardTitle>
+                        <CardTitle class="text-xs font-medium text-muted-foreground uppercase tracking-wide">Volume Today</CardTitle>
                     </CardHeader>
                     <CardContent class="pb-3">
-                        <div class="text-2xl font-bold text-shopify-ink">{{ todayVolume.toLocaleString() }} <span class="text-sm font-normal text-shopify-ink-muted">ml</span></div>
+                        <div class="text-2xl font-bold text-card-foreground">{{ todayVolume.toLocaleString() }} <span class="text-sm font-normal text-muted-foreground">ml</span></div>
                     </CardContent>
                 </Card>
 
                 <Card class="shadow-polaris-card">
                     <CardHeader class="pb-1 pt-3">
-                        <CardTitle class="text-xs font-medium text-shopify-ink-muted uppercase tracking-wide">Devices</CardTitle>
+                        <CardTitle class="text-xs font-medium text-muted-foreground uppercase tracking-wide">Devices</CardTitle>
                     </CardHeader>
                     <CardContent class="pb-3">
-                        <div class="text-2xl font-bold text-shopify-ink">{{ devices.length }}</div>
+                        <div class="text-2xl font-bold text-card-foreground">{{ devices.length }}</div>
                     </CardContent>
                 </Card>
 
                 <Card class="shadow-polaris-card">
                     <CardHeader class="pb-1 pt-3">
-                        <CardTitle class="text-xs font-medium text-shopify-ink-muted uppercase tracking-wide">Online</CardTitle>
+                        <CardTitle class="text-xs font-medium text-muted-foreground uppercase tracking-wide">Online</CardTitle>
                     </CardHeader>
                     <CardContent class="pb-3">
-                        <div class="text-2xl font-bold text-green-600">{{ devices.filter((d) => d.is_online).length }}</div>
+                        <div class="text-2xl font-bold text-primary">{{ devices.filter((d) => d.is_online).length }}</div>
                     </CardContent>
                 </Card>
             </div>
 
             <!-- Alarm bar -->
-            <div v-if="alarmInterval || isSnoozed()" class="flex items-center justify-between rounded-lg border px-4 py-2 shadow-polaris-card" :class="alarmInterval ? 'border-red-300 bg-red-50' : 'border-shopify-border-subdued bg-white'">
+            <div v-if="alarmInterval || isSnoozed()" class="flex items-center justify-between rounded-lg border px-4 py-2 shadow-polaris-card" :class="alarmInterval ? 'border-destructive/30 bg-destructive/10' : 'border-border bg-card'">
                 <div class="flex items-center gap-2 text-sm">
-                    <span v-if="alarmInterval" class="inline-block h-2.5 w-2.5 animate-pulse rounded-full bg-shopify-critical"></span>
-                    <span :class="alarmInterval ? 'text-shopify-critical font-medium' : 'text-shopify-ink-muted'">
+                    <span v-if="alarmInterval" class="inline-block h-2.5 w-2.5 animate-pulse rounded-full bg-destructive"></span>
+                    <span :class="alarmInterval ? 'text-destructive font-medium' : 'text-muted-foreground'">
                         {{ alarmInterval ? 'Alarm active' : 'Alarm snoozed (' + snoozeRemaining() + 's)' }}
                     </span>
                 </div>
-                <button v-if="alarmInterval" @click="muteAlarm" class="rounded bg-shopify-border-subdued px-3 py-1 text-xs font-medium text-shopify-ink transition-colors hover:bg-gray-200">
+                <button v-if="alarmInterval" @click="muteAlarm" class="rounded bg-muted px-3 py-1 text-xs font-medium text-foreground transition-colors hover:bg-accent">
                     Snooze 120s
                 </button>
             </div>
@@ -283,22 +301,22 @@ function completeSession(session: SessionSummary) {
             <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
                 <div v-for="(slot, idx) in nodeSlots" :key="slot.node.id" class="flex flex-col gap-3">
                     <!-- Slot header -->
-                    <div class="flex items-center justify-between rounded-lg border border-shopify-border-subdued bg-white px-4 py-2.5 shadow-polaris-card">
+                    <div class="flex items-center justify-between rounded-lg border border-border bg-card px-4 py-2.5 shadow-polaris-card">
                         <div class="flex items-center gap-3">
                             <span class="flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold text-white" :style="{ backgroundColor: COLORS[idx % COLORS.length] }">
                                 {{ slot.session?.patient?.name?.charAt(0) ?? slot.node.name.charAt(0) }}
                             </span>
                             <div>
                                 <div class="flex items-center gap-2">
-                                    <span class="text-sm font-semibold text-shopify-ink leading-tight">{{ slot.session?.patient?.name ?? slot.node.name }}</span>
-                                    <span class="inline-block h-2 w-2 rounded-full" :class="slot.session ? 'bg-shopify-green' : 'bg-shopify-border'"></span>
+                                    <span class="text-sm font-semibold text-card-foreground leading-tight">{{ slot.session?.patient?.name ?? slot.node.name }}</span>
+                                    <span class="inline-block h-2 w-2 rounded-full" :class="slot.session ? 'bg-primary' : 'bg-border'"></span>
                                 </div>
-                                <div class="text-xs text-shopify-ink-muted">{{ slot.node.name }}</div>
+                                <div class="text-xs text-muted-foreground">{{ slot.node.name }}</div>
                             </div>
                         </div>
                         <div v-if="slot.session" class="flex items-center gap-2">
-                            <button v-if="canComplete(slot.session)" @click="completeSession(slot.session)" class="rounded bg-shopify-green px-2.5 py-1 text-xs font-medium text-white hover:bg-[#00A47C]">Complete</button>
-                            <Link :href="`/sessions/${slot.session.id}`" class="rounded px-2 py-1 text-xs font-medium text-shopify-green hover:bg-green-50 transition-colors">View</Link>
+                            <button v-if="canComplete(slot.session)" @click="completeSession(slot.session)" class="rounded bg-primary px-2.5 py-1 text-xs font-medium text-primary-foreground hover:bg-primary/90">Complete</button>
+                            <Link :href="`/sessions/${slot.session.id}`" class="rounded px-2 py-1 text-xs font-medium text-primary hover:bg-accent transition-colors">View</Link>
                         </div>
                     </div>
 
@@ -308,40 +326,41 @@ function completeSession(session: SessionSummary) {
                             <div v-if="slot.session" class="h-36">
                                 <Line
                                     v-if="slot.readings.length > 1"
+                                    :key="themeKey"
                                     :data="chartData(slot.readings, COLORS[idx % COLORS.length])"
                                     :options="chartOptions"
                                 />
-                                <div v-else class="flex h-full items-center justify-center text-xs text-shopify-ink-muted">
+                                <div v-else class="flex h-full items-center justify-center text-xs text-muted-foreground">
                                     Awaiting data...
                                 </div>
                             </div>
                             <div v-else class="flex h-full items-center justify-center">
                                 <div class="text-center">
-                                    <div class="text-3xl text-shopify-border mb-1">○</div>
-                                    <div class="text-xs text-shopify-ink-muted">Standby — No active session</div>
+                                    <div class="text-3xl text-border mb-1">○</div>
+                                    <div class="text-xs text-muted-foreground">Standby — No active session</div>
                                 </div>
                             </div>
                         </CardContent>
                     </Card>
 
                     <!-- Info bar (only if session exists) -->
-                    <div v-if="slot.session" class="rounded-lg border border-shopify-border-subdued bg-white px-4 py-2.5 shadow-polaris-card">
-                        <div class="flex items-center justify-between text-xs text-shopify-ink-muted">
-                            <span>Target <strong class="text-shopify-ink">{{ Number(slot.session.target_volume_ml).toLocaleString() }} ml</strong></span>
-                            <span>Infused <strong class="text-shopify-ink">{{ Number(slot.session.total_infused_ml).toFixed(1) }} ml</strong></span>
-                            <span class="font-semibold" :class="slot.session.total_infused_ml >= slot.session.target_volume_ml ? 'text-shopify-critical' : 'text-shopify-green'">
+                    <div v-if="slot.session" class="rounded-lg border border-border bg-card px-4 py-2.5 shadow-polaris-card">
+                        <div class="flex items-center justify-between text-xs text-muted-foreground">
+                            <span>Target <strong class="text-card-foreground">{{ Number(slot.session.target_volume_ml).toLocaleString() }} ml</strong></span>
+                            <span>Infused <strong class="text-card-foreground">{{ Number(slot.session.total_infused_ml).toFixed(1) }} ml</strong></span>
+                            <span class="font-semibold" :class="slot.session.total_infused_ml >= slot.session.target_volume_ml ? 'text-destructive' : 'text-primary'">
                                 {{ Math.round((slot.session.total_infused_ml / slot.session.target_volume_ml) * 100) }}%
                             </span>
                         </div>
-                        <div class="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-shopify-border-subdued">
+                        <div class="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-muted">
                             <div class="h-full rounded-full transition-all duration-500" :style="{ width: Math.min(100, (slot.session.total_infused_ml / slot.session.target_volume_ml) * 100) + '%', backgroundColor: COLORS[idx % COLORS.length] }"></div>
                         </div>
                     </div>
 
                     <!-- Standby bar -->
-                    <div v-else class="rounded-lg border border-dashed border-shopify-border-subdued bg-white px-4 py-2.5 shadow-polaris-card">
-                        <div class="flex items-center justify-center text-xs text-shopify-ink-muted">
-                            <Link href="/admission" class="font-medium text-shopify-green underline underline-offset-2">Assign</Link>
+                    <div v-else class="rounded-lg border border-dashed border-border bg-card px-4 py-2.5 shadow-polaris-card">
+                        <div class="flex items-center justify-center text-xs text-muted-foreground">
+                            <Link href="/admission" class="font-medium text-primary underline underline-offset-2">Assign</Link>
                             <span class="mx-1">a session to this node</span>
                         </div>
                     </div>
