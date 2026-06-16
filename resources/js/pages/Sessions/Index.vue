@@ -48,7 +48,7 @@ function statusBadge(status: string) {
 }
 
 function canComplete(session: Session) {
-    return session.status === 'active' && Number(session.total_infused_ml) >= Number(session.target_volume_ml);
+    return (session.status === 'active' || session.status === 'alarm') && Number(session.total_infused_ml) >= Number(session.target_volume_ml);
 }
 
 function completeSession(session: Session) {

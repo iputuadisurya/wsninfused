@@ -1,18 +1,47 @@
 <script setup lang="ts">
 import AppLayout from '@/layouts/AppLayout.vue';
 import { type BreadcrumbItem } from '@/types';
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, router } from '@inertiajs/vue3';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Line } from 'vue-chartjs';
 import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Filler } from 'chart.js';
 import { useIntervalFn } from '@vueuse/core';
-import { ref, computed } from 'vue';
+import { ref } from 'vue';
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Filler);
 
 const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Dashboard', href: '/dashboard' },
 ];
+
+interface NodeInfo {
+    id: number;
+    name: string;
+    is_online: boolean;
+}
+
+interface PatientRef {
+    name: string;
+}
+
+interface SessionSummary {
+    id: number;
+    patient: PatientRef | null;
+    target_volume_ml: number;
+    total_infused_ml: number;
+    status: string;
+}
+
+interface Reading {
+    drops_per_minute: number;
+    received_at: string;
+}
+
+interface NodeSlot {
+    node: NodeInfo;
+    session: SessionSummary | null;
+    readings: Reading[];
+}
 
 interface Device {
     id: number;
@@ -23,43 +52,39 @@ interface Device {
     is_online: boolean;
 }
 
-interface Patient {
-    name: string;
-}
-
-interface NodeDevice {
-    name: string;
-}
-
-interface Session {
-    id: number;
-    patient: Patient | null;
-    node_device: NodeDevice | null;
-    target_volume_ml: string;
-    total_infused_ml: string;
-    status: string;
-    started_at: string;
-}
-
-interface Reading {
-    drops_per_minute: number;
-    received_at: string;
-}
-
 const props = defineProps<{
-    activeSessions: Session[];
+    nodeSlots: NodeSlot[];
     activeCount: number;
     totalDevices: number;
     devices: Device[];
     todayVolume: number;
-    sessionReadings: Record<number, Reading[]>;
+    recentAlarmIds: number[];
 }>();
 
-const activeSessions = ref<Session[]>(props.activeSessions);
+const nodeSlots = ref<NodeSlot[]>(props.nodeSlots);
 const activeCount = ref(props.activeCount);
 const todayVolume = ref(props.todayVolume);
 const devices = ref<Device[]>(props.devices);
-const sessionReadings = ref<Record<number, Reading[]>>(props.sessionReadings);
+const knownAlarmIds = ref<Set<number>>(new Set(props.recentAlarmIds));
+
+function playAlarmSound() {
+    try {
+        const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
+        for (let i = 0; i < 3; i++) {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.value = 800;
+            gain.gain.setValueAtTime(0.3, ctx.currentTime + i * 0.3);
+            gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + i * 0.3 + 0.25);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(ctx.currentTime + i * 0.3);
+            osc.stop(ctx.currentTime + i * 0.3 + 0.25);
+        }
+    } catch {
+    }
+}
 
 useIntervalFn(async () => {
     try {
@@ -68,8 +93,15 @@ useIntervalFn(async () => {
         activeCount.value = data.activeCount;
         todayVolume.value = data.todayVolume;
         devices.value = data.devices;
-        activeSessions.value = data.activeSessions;
-        sessionReadings.value = data.sessionReadings;
+        nodeSlots.value = data.nodeSlots;
+
+        if (data.recentAlarmIds?.length) {
+            const newIds = data.recentAlarmIds.filter((id: number) => !knownAlarmIds.value.has(id));
+            if (newIds.length > 0) {
+                playAlarmSound();
+                newIds.forEach((id: number) => knownAlarmIds.value.add(id));
+            }
+        }
     } catch {
     }
 }, 5000);
@@ -127,6 +159,16 @@ const chartOptions = {
         mode: 'index' as const,
     },
 };
+
+function canComplete(session: SessionSummary) {
+    return (session.status === 'active' || session.status === 'alarm') && session.total_infused_ml >= session.target_volume_ml;
+}
+
+function completeSession(session: SessionSummary) {
+    if (confirm('Target volume reached. Complete this session?')) {
+        router.post(`/sessions/${session.id}/end`, {}, { preserveScroll: true });
+    }
+}
 </script>
 
 <template>
@@ -173,56 +215,70 @@ const chartOptions = {
                 </Card>
             </div>
 
-            <!-- Central Monitor — per-session live charts -->
-            <div v-if="activeSessions.length === 0" class="flex items-center justify-center rounded-lg border-2 border-dashed border-shopify-border-subdued py-20 text-sm text-shopify-ink-muted">
-                No active infusion sessions. <Link href="/admission" class="ml-1 font-medium text-shopify-green underline underline-offset-2">Start a session</Link>
-            </div>
-
-            <div v-else class="grid grid-cols-1 gap-4 lg:grid-cols-3">
-                <div v-for="(session, idx) in activeSessions" :key="session.id" class="flex flex-col gap-3">
-                    <!-- Session header -->
+            <!-- Central Monitor — always 3 slots, one per node -->
+            <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
+                <div v-for="(slot, idx) in nodeSlots" :key="slot.node.id" class="flex flex-col gap-3">
+                    <!-- Slot header -->
                     <div class="flex items-center justify-between rounded-lg border border-shopify-border-subdued bg-white px-4 py-2.5 shadow-polaris-card">
                         <div class="flex items-center gap-3">
                             <span class="flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold text-white" :style="{ backgroundColor: COLORS[idx % COLORS.length] }">
-                                {{ session.patient?.name?.charAt(0) ?? '?' }}
+                                {{ slot.session?.patient?.name?.charAt(0) ?? slot.node.name.charAt(0) }}
                             </span>
                             <div>
-                                <div class="text-sm font-semibold text-shopify-ink leading-tight">{{ session.patient?.name ?? 'Unknown' }}</div>
-                                <div class="text-xs text-shopify-ink-muted">{{ session.node_device?.name ?? '—' }}</div>
+                                <div class="flex items-center gap-2">
+                                    <span class="text-sm font-semibold text-shopify-ink leading-tight">{{ slot.session?.patient?.name ?? slot.node.name }}</span>
+                                    <span class="inline-block h-2 w-2 rounded-full" :class="slot.session ? 'bg-shopify-green' : 'bg-shopify-border'"></span>
+                                </div>
+                                <div class="text-xs text-shopify-ink-muted">{{ slot.node.name }}</div>
                             </div>
                         </div>
-                        <Link :href="`/sessions/${session.id}`" class="rounded px-2 py-1 text-xs font-medium text-shopify-green hover:bg-green-50 transition-colors">
-                            View
-                        </Link>
+                        <div v-if="slot.session" class="flex items-center gap-2">
+                            <button v-if="canComplete(slot.session)" @click="completeSession(slot.session)" class="rounded bg-shopify-green px-2.5 py-1 text-xs font-medium text-white hover:bg-[#00A47C]">Complete</button>
+                            <Link :href="`/sessions/${slot.session.id}`" class="rounded px-2 py-1 text-xs font-medium text-shopify-green hover:bg-green-50 transition-colors">View</Link>
+                        </div>
                     </div>
 
-                    <!-- Live chart -->
+                    <!-- Live chart / Standby -->
                     <Card class="shadow-polaris-card flex-1">
                         <CardContent class="p-3">
-                            <div class="h-36">
+                            <div v-if="slot.session" class="h-36">
                                 <Line
-                                    v-if="(sessionReadings[session.id]?.length ?? 0) > 1"
-                                    :data="chartData(sessionReadings[session.id] ?? [], COLORS[idx % COLORS.length])"
+                                    v-if="slot.readings.length > 1"
+                                    :data="chartData(slot.readings, COLORS[idx % COLORS.length])"
                                     :options="chartOptions"
                                 />
                                 <div v-else class="flex h-full items-center justify-center text-xs text-shopify-ink-muted">
                                     Awaiting data...
                                 </div>
                             </div>
+                            <div v-else class="flex h-full items-center justify-center">
+                                <div class="text-center">
+                                    <div class="text-3xl text-shopify-border mb-1">○</div>
+                                    <div class="text-xs text-shopify-ink-muted">Standby — No active session</div>
+                                </div>
+                            </div>
                         </CardContent>
                     </Card>
 
-                    <!-- Info bar -->
-                    <div class="rounded-lg border border-shopify-border-subdued bg-white px-4 py-2.5 shadow-polaris-card">
+                    <!-- Info bar (only if session exists) -->
+                    <div v-if="slot.session" class="rounded-lg border border-shopify-border-subdued bg-white px-4 py-2.5 shadow-polaris-card">
                         <div class="flex items-center justify-between text-xs text-shopify-ink-muted">
-                            <span>Target <strong class="text-shopify-ink">{{ Number(session.target_volume_ml).toLocaleString() }} ml</strong></span>
-                            <span>Infused <strong class="text-shopify-ink">{{ Number(session.total_infused_ml).toFixed(1) }} ml</strong></span>
-                            <span class="font-semibold" :class="Math.round((Number(session.total_infused_ml) / Number(session.target_volume_ml)) * 100) >= 100 ? 'text-shopify-critical' : 'text-shopify-green'">
-                                {{ Math.round((Number(session.total_infused_ml) / Number(session.target_volume_ml)) * 100) }}%
+                            <span>Target <strong class="text-shopify-ink">{{ Number(slot.session.target_volume_ml).toLocaleString() }} ml</strong></span>
+                            <span>Infused <strong class="text-shopify-ink">{{ Number(slot.session.total_infused_ml).toFixed(1) }} ml</strong></span>
+                            <span class="font-semibold" :class="slot.session.total_infused_ml >= slot.session.target_volume_ml ? 'text-shopify-critical' : 'text-shopify-green'">
+                                {{ Math.round((slot.session.total_infused_ml / slot.session.target_volume_ml) * 100) }}%
                             </span>
                         </div>
                         <div class="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-shopify-border-subdued">
-                            <div class="h-full rounded-full transition-all duration-500" :style="{ width: Math.min(100, (Number(session.total_infused_ml) / Number(session.target_volume_ml)) * 100) + '%', backgroundColor: COLORS[idx % COLORS.length] }"></div>
+                            <div class="h-full rounded-full transition-all duration-500" :style="{ width: Math.min(100, (slot.session.total_infused_ml / slot.session.target_volume_ml) * 100) + '%', backgroundColor: COLORS[idx % COLORS.length] }"></div>
+                        </div>
+                    </div>
+
+                    <!-- Standby bar -->
+                    <div v-else class="rounded-lg border border-dashed border-shopify-border-subdued bg-white px-4 py-2.5 shadow-polaris-card">
+                        <div class="flex items-center justify-center text-xs text-shopify-ink-muted">
+                            <Link href="/admission" class="font-medium text-shopify-green underline underline-offset-2">Assign</Link>
+                            <span class="mx-1">a session to this node</span>
                         </div>
                     </div>
                 </div>

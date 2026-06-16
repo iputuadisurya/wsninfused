@@ -52,6 +52,10 @@ class SimulateInfusion extends Command
                     return;
                 }
 
+                if ($session->total_infused_ml >= $session->target_volume_ml) {
+                    return;
+                }
+
                 $baseDpm = 35;
                 $noise = rand(-8, 8);
                 $dpm = max(0, $baseDpm + $noise);
@@ -86,15 +90,19 @@ class SimulateInfusion extends Command
                 ));
 
                 if ($session->total_infused_ml >= $session->target_volume_ml) {
-                    $session->update(['status' => 'alarm']);
+                    $alreadyWarned = SessionAlarm::where('infusion_session_id', $session->id)
+                        ->where('alarm_type', 'volume_reached')
+                        ->exists();
 
-                    SessionAlarm::create([
-                        'infusion_session_id' => $session->id,
-                        'alarm_type' => 'volume_reached',
-                        'message' => "Target volume {$session->target_volume_ml}ml reached. Total infused: {$session->total_infused_ml}ml.",
-                    ]);
+                    if (!$alreadyWarned) {
+                        SessionAlarm::create([
+                            'infusion_session_id' => $session->id,
+                            'alarm_type' => 'volume_reached',
+                            'message' => "Target volume {$session->target_volume_ml}ml reached. Total infused: {$session->total_infused_ml}ml.",
+                        ]);
 
-                    $this->warn("   ⚠ Session #{$session->id} — target volume reached!");
+                        $this->warn("   ⚠ Session #{$session->id} — target volume reached!");
+                    }
                 }
 
                 $dpmInt = (int) $dpm;
