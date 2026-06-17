@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Line } from 'vue-chartjs';
 import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Filler } from 'chart.js';
-import { computed } from 'vue';
+import { computed, ref, onMounted, onUnmounted } from 'vue';
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Filler);
 
@@ -67,19 +67,37 @@ const chartDataset = computed(() => ({
     ],
 }));
 
-const chartOptions = {
+const themeKey = ref(0);
+
+function cssVar(name: string, fallback = '#000'): string {
+    const val = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    if (!val) return fallback;
+    const parts = val.split(/\s+/).filter(Boolean);
+    if (parts.length === 3) {
+        return `hsl(${parts[0]} ${parts[1]} ${parts[2]})`;
+    }
+    return fallback;
+}
+
+onMounted(() => {
+    const observer = new MutationObserver(() => { themeKey.value++; });
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    onUnmounted(() => observer.disconnect());
+});
+
+const chartOptions = computed(() => ({
     responsive: true,
     maintainAspectRatio: false,
     plugins: {
         legend: { display: false },
-        tooltip: { backgroundColor: '#202223' },
+        tooltip: { backgroundColor: cssVar('--card', '#202223') },
     },
     scales: {
-        x: { grid: { display: false }, ticks: { font: { size: 10 }, color: '#6D7175', maxTicksLimit: 10 } },
-        y: { beginAtZero: true, grid: { color: '#E4E5E7' }, ticks: { font: { size: 10 }, color: '#6D7175' } },
+        x: { grid: { display: false }, ticks: { font: { size: 10 }, color: cssVar('--muted-foreground', '#6D7175'), maxTicksLimit: 10 } },
+        y: { beginAtZero: true, grid: { color: cssVar('--border', '#E4E5E7') }, ticks: { font: { size: 10 }, color: cssVar('--muted-foreground', '#6D7175') } },
     },
     interaction: { intersect: false, mode: 'index' as const },
-};
+}));
 
 function endSession() {
     if (confirm('End this infusion session?')) {
@@ -95,12 +113,12 @@ function progressPercent() {
 
 function statusBadge(status: string) {
     const map: Record<string, string> = {
-        active: 'bg-green-50 text-shopify-green',
-        completed: 'bg-gray-50 text-shopify-ink-muted',
-        cancelled: 'bg-gray-50 text-shopify-border',
-        alarm: 'bg-red-50 text-shopify-critical',
+        active: 'bg-primary/10 text-primary',
+        completed: 'bg-muted text-muted-foreground',
+        cancelled: 'bg-muted text-muted-foreground',
+        alarm: 'bg-destructive/10 text-destructive',
     };
-    return map[status] || 'bg-gray-50 text-shopify-ink-muted';
+    return map[status] || 'bg-muted text-muted-foreground';
 }
 </script>
 
@@ -112,7 +130,7 @@ function statusBadge(status: string) {
             <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
                 <Card class="shadow-polaris-card">
                     <CardHeader class="pb-2">
-                        <CardTitle class="text-sm font-medium text-shopify-ink-muted">Status</CardTitle>
+                        <CardTitle class="text-sm font-medium text-muted-foreground">Status</CardTitle>
                     </CardHeader>
                     <CardContent>
                         <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-sm font-medium" :class="statusBadge(session.status)">
@@ -122,27 +140,27 @@ function statusBadge(status: string) {
                 </Card>
                 <Card class="shadow-polaris-card">
                     <CardHeader class="pb-2">
-                        <CardTitle class="text-sm font-medium text-shopify-ink-muted">Progress</CardTitle>
+                        <CardTitle class="text-sm font-medium text-muted-foreground">Progress</CardTitle>
                     </CardHeader>
                     <CardContent>
-                        <div class="text-2xl font-bold text-shopify-ink">{{ progressPercent() }}%</div>
-                        <div class="mt-1 h-2 w-full overflow-hidden rounded-full bg-shopify-border-subdued">
-                            <div class="h-full rounded-full bg-shopify-green transition-all" :style="{ width: progressPercent() + '%' }"></div>
+                        <div class="text-2xl font-bold text-foreground">{{ progressPercent() }}%</div>
+                        <div class="mt-1 h-2 w-full overflow-hidden rounded-full bg-muted">
+                            <div class="h-full rounded-full bg-primary transition-all" :style="{ width: progressPercent() + '%' }"></div>
                         </div>
-                        <p class="mt-1 text-xs text-shopify-ink-muted">{{ Number(session.total_infused_ml).toFixed(1) }} / {{ Number(session.target_volume_ml).toLocaleString() }} ml</p>
+                        <p class="mt-1 text-xs text-muted-foreground">{{ Number(session.total_infused_ml).toFixed(1) }} / {{ Number(session.target_volume_ml).toLocaleString() }} ml</p>
                     </CardContent>
                 </Card>
                 <Card class="shadow-polaris-card">
                     <CardHeader class="pb-2">
-                        <CardTitle class="text-sm font-medium text-shopify-ink-muted">Duration</CardTitle>
+                        <CardTitle class="text-sm font-medium text-muted-foreground">Duration</CardTitle>
                     </CardHeader>
                     <CardContent>
-                        <div class="text-2xl font-bold text-shopify-ink">
+                        <div class="text-2xl font-bold text-foreground">
                             {{ session.ended_at
                                 ? Math.round((new Date(session.ended_at).getTime() - new Date(session.started_at).getTime()) / 60000)
                                 : Math.round((Date.now() - new Date(session.started_at).getTime()) / 60000) }} min
                         </div>
-                        <p class="mt-1 text-xs text-shopify-ink-muted">{{ new Date(session.started_at).toLocaleString() }}</p>
+                        <p class="mt-1 text-xs text-muted-foreground">{{ new Date(session.started_at).toLocaleString() }}</p>
                     </CardContent>
                 </Card>
             </div>
@@ -150,26 +168,26 @@ function statusBadge(status: string) {
             <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <Card class="shadow-polaris-card">
                     <CardHeader>
-                        <CardTitle class="text-sm font-medium text-shopify-ink">Patient</CardTitle>
+                        <CardTitle class="text-sm font-medium text-foreground">Patient</CardTitle>
                     </CardHeader>
                     <CardContent>
                         <div class="space-y-1 text-sm">
-                            <p><span class="text-shopify-ink-muted">Name:</span> {{ session.patient?.name ?? '—' }}</p>
-                            <p><span class="text-shopify-ink-muted">MR:</span> {{ session.patient?.mr_number ?? '—' }}</p>
-                            <p><span class="text-shopify-ink-muted">Gateway:</span> {{ session.gateway_device?.name ?? '—' }}</p>
-                            <p><span class="text-shopify-ink-muted">Node:</span> {{ session.node_device?.name ?? '—' }}</p>
-                            <p><span class="text-shopify-ink-muted">Drop Factor:</span> {{ session.drop_factor }} drops/ml</p>
+                            <p><span class="text-muted-foreground">Name:</span> {{ session.patient?.name ?? '—' }}</p>
+                            <p><span class="text-muted-foreground">MR:</span> {{ session.patient?.mr_number ?? '—' }}</p>
+                            <p><span class="text-muted-foreground">Gateway:</span> {{ session.gateway_device?.name ?? '—' }}</p>
+                            <p><span class="text-muted-foreground">Node:</span> {{ session.node_device?.name ?? '—' }}</p>
+                            <p><span class="text-muted-foreground">Drop Factor:</span> {{ session.drop_factor }} drops/ml</p>
                         </div>
                     </CardContent>
                 </Card>
 
                 <Card class="shadow-polaris-card">
                     <CardHeader>
-                        <CardTitle class="text-sm font-medium text-shopify-ink">Actions</CardTitle>
+                        <CardTitle class="text-sm font-medium text-foreground">Actions</CardTitle>
                     </CardHeader>
                     <CardContent>
                         <div class="flex gap-2">
-                            <Button v-if="session.status === 'active'" @click="endSession" class="bg-shopify-critical text-white hover:bg-red-700">
+                            <Button v-if="session.status === 'active'" @click="endSession" class="bg-destructive text-destructive-foreground hover:bg-destructive/90">
                                 End Session
                             </Button>
                         </div>
@@ -179,28 +197,28 @@ function statusBadge(status: string) {
 
             <Card class="shadow-polaris-card">
                 <CardHeader>
-                    <CardTitle class="text-sm font-medium text-shopify-ink">DPM Chart</CardTitle>
+                    <CardTitle class="text-sm font-medium text-foreground">DPM Chart</CardTitle>
                 </CardHeader>
                 <CardContent>
                     <div class="h-64">
-                        <Line v-if="chartData.length > 1" :data="chartDataset" :options="chartOptions" />
-                        <div v-else class="flex h-full items-center justify-center text-sm text-shopify-ink-muted">Insufficient data for chart.</div>
+                        <Line v-if="chartData.length > 1" :key="themeKey" :data="chartDataset" :options="chartOptions" />
+                        <div v-else class="flex h-full items-center justify-center text-sm text-muted-foreground">Insufficient data for chart.</div>
                     </div>
                 </CardContent>
             </Card>
 
             <Card v-if="session.alarms.length > 0" class="shadow-polaris-card">
                 <CardHeader>
-                    <CardTitle class="text-sm font-medium text-shopify-ink">Alarms ({{ session.alarms.length }})</CardTitle>
+                    <CardTitle class="text-sm font-medium text-foreground">Alarms ({{ session.alarms.length }})</CardTitle>
                 </CardHeader>
                 <CardContent>
-                    <div class="divide-y divide-shopify-border-subdued">
+                    <div class="divide-y divide-border">
                         <div v-for="alarm in session.alarms" :key="alarm.id" class="flex items-start gap-3 py-2">
-                            <span class="mt-0.5 inline-block h-2 w-2 rounded-full" :class="alarm.is_acknowledged ? 'bg-shopify-border' : 'bg-shopify-critical'"></span>
+                            <span class="mt-0.5 inline-block h-2 w-2 rounded-full" :class="alarm.is_acknowledged ? 'bg-border' : 'bg-destructive'"></span>
                             <div class="flex-1">
-                                <p class="text-sm font-medium text-shopify-ink">{{ alarm.alarm_type.replace(/_/g, ' ') }}</p>
-                                <p class="text-xs text-shopify-ink-muted">{{ alarm.message }}</p>
-                                <p class="mt-0.5 text-xs text-shopify-ink-muted">{{ new Date(alarm.created_at).toLocaleString() }}</p>
+                                <p class="text-sm font-medium text-foreground">{{ alarm.alarm_type.replace(/_/g, ' ') }}</p>
+                                <p class="text-xs text-muted-foreground">{{ alarm.message }}</p>
+                                <p class="mt-0.5 text-xs text-muted-foreground">{{ new Date(alarm.created_at).toLocaleString() }}</p>
                             </div>
                         </div>
                     </div>

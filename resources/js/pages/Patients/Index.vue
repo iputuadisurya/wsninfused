@@ -91,7 +91,7 @@ function goToPage(page: number) {
     router.get('/patients', { page, search: search.value }, { preserveState: true, preserveScroll: true });
 }
 
-const statusBadgeClass = 'inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-green-50 text-shopify-green';
+const statusBadgeClass = 'inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-primary/10 text-primary';
 </script>
 
 <template>
@@ -101,20 +101,20 @@ const statusBadgeClass = 'inline-flex items-center rounded-full px-2 py-0.5 text
         <div class="flex flex-col gap-4 p-4">
             <div class="flex items-center justify-between">
                 <div>
-                    <h2 class="text-lg font-semibold text-shopify-ink">Patients</h2>
-                    <p class="text-sm text-shopify-ink-muted">{{ patients.total }} total patients</p>
+                    <h2 class="text-lg font-semibold text-foreground">Patients</h2>
+                    <p class="text-sm text-muted-foreground">{{ patients.total }} total patients</p>
                 </div>
-                <Button @click="openCreate" class="bg-shopify-green text-white hover:bg-[#00A47C]">
+                <Button @click="openCreate" class="bg-primary text-primary-foreground hover:bg-primary/90">
                     Add Patient
                 </Button>
             </div>
 
-            <Card class="shadow-polaris-card">
+            <Card class="shadow-polaris-card overflow-hidden">
                 <CardContent class="p-0">
                     <div class="overflow-x-auto">
                         <table class="w-full text-left text-sm">
                             <thead>
-                                <tr class="border-b border-shopify-border-subdued bg-shopify-canvas-subdued text-xs font-semibold uppercase text-shopify-ink-muted">
+                                <tr class="border-b border-border bg-muted text-xs font-semibold uppercase text-muted-foreground">
                                     <th class="px-4 py-2.5">MR Number</th>
                                     <th class="px-4 py-2.5">Name</th>
                                     <th class="px-4 py-2.5">Gender</th>
@@ -125,30 +125,30 @@ const statusBadgeClass = 'inline-flex items-center rounded-full px-2 py-0.5 text
                                 </tr>
                             </thead>
                             <tbody>
-                                <tr v-for="patient in patients.data" :key="patient.id" class="border-b border-shopify-border-subdued hover:bg-shopify-canvas-subdued">
+                                <tr v-for="patient in patients.data" :key="patient.id" class="border-b border-border hover:bg-accent">
                                     <td class="px-4 py-2.5 font-mono text-xs">{{ patient.mr_number }}</td>
                                     <td class="px-4 py-2.5 font-medium">{{ patient.name }}</td>
-                                    <td class="px-4 py-2.5 text-shopify-ink-muted">{{ patient.gender || '—' }}</td>
-                                    <td class="px-4 py-2.5 text-shopify-ink-muted">{{ patient.phone || '—' }}</td>
+                                    <td class="px-4 py-2.5 text-muted-foreground">{{ patient.gender || '—' }}</td>
+                                    <td class="px-4 py-2.5 text-muted-foreground">{{ patient.phone || '—' }}</td>
                                     <td class="px-4 py-2.5"><span :class="statusBadgeClass">{{ patient.sessions_count }}</span></td>
-                                    <td class="px-4 py-2.5 text-xs text-shopify-ink-muted">{{ new Date(patient.created_at).toLocaleDateString() }}</td>
+                                    <td class="px-4 py-2.5 text-xs text-muted-foreground">{{ new Date(patient.created_at).toLocaleDateString() }}</td>
                                     <td class="px-4 py-2.5 text-right">
-                                        <button @click="openEdit(patient)" class="mr-2 text-xs font-medium text-shopify-green hover:underline">Edit</button>
-                                        <button @click="deletePatient(patient)" class="text-xs font-medium text-shopify-critical hover:underline">Delete</button>
+                                        <button @click="openEdit(patient)" class="mr-2 text-xs font-medium text-primary hover:underline">Edit</button>
+                                        <button @click="deletePatient(patient)" class="text-xs font-medium text-destructive hover:underline">Delete</button>
                                     </td>
                                 </tr>
                                 <tr v-if="patients.data.length === 0">
-                                    <td colspan="7" class="px-4 py-8 text-center text-sm text-shopify-ink-muted">No patients found.</td>
+                                    <td colspan="7" class="px-4 py-8 text-center text-sm text-muted-foreground">No patients found.</td>
                                 </tr>
                             </tbody>
                         </table>
                     </div>
 
-                    <div v-if="patients.last_page > 1" class="flex items-center justify-between border-t border-shopify-border-subdued px-4 py-3">
-                        <span class="text-xs text-shopify-ink-muted">Page {{ patients.current_page }} of {{ patients.last_page }}</span>
+                    <div v-if="patients.last_page > 1" class="flex items-center justify-between border-t border-border px-4 py-3">
+                        <span class="text-xs text-muted-foreground">Page {{ patients.current_page }} of {{ patients.last_page }}</span>
                         <div class="flex gap-1">
-                            <button :disabled="patients.current_page <= 1" @click="goToPage(patients.current_page - 1)" class="rounded border border-shopify-border px-2.5 py-1 text-xs font-medium text-shopify-ink hover:bg-shopify-canvas-subdued disabled:opacity-50">Previous</button>
-                            <button :disabled="patients.current_page >= patients.last_page" @click="goToPage(patients.current_page + 1)" class="rounded border border-shopify-border px-2.5 py-1 text-xs font-medium text-shopify-ink hover:bg-shopify-canvas-subdued disabled:opacity-50">Next</button>
+                            <button :disabled="patients.current_page <= 1" @click="goToPage(patients.current_page - 1)" class="rounded border border-border px-2.5 py-1 text-xs font-medium text-foreground hover:bg-accent disabled:opacity-50">Previous</button>
+                            <button :disabled="patients.current_page >= patients.last_page" @click="goToPage(patients.current_page + 1)" class="rounded border border-border px-2.5 py-1 text-xs font-medium text-foreground hover:bg-accent disabled:opacity-50">Next</button>
                         </div>
                     </div>
                 </CardContent>
@@ -157,25 +157,25 @@ const statusBadgeClass = 'inline-flex items-center rounded-full px-2 py-0.5 text
             <div v-if="showForm" class="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
                 <Card class="w-full max-w-lg shadow-polaris-elevated">
                     <CardHeader>
-                        <CardTitle class="text-base font-semibold text-shopify-ink">{{ editingPatient ? 'Edit Patient' : 'Add Patient' }}</CardTitle>
+                        <CardTitle class="text-base font-semibold text-foreground">{{ editingPatient ? 'Edit Patient' : 'Add Patient' }}</CardTitle>
                     </CardHeader>
                     <CardContent>
                         <form @submit.prevent="submit" class="space-y-4">
                             <div class="space-y-1.5">
-                                <label class="text-sm font-medium text-shopify-ink">Full Name <span class="text-shopify-ink-muted">(required)</span></label>
+                                <label class="text-sm font-medium text-foreground">Full Name <span class="text-muted-foreground">(required)</span></label>
                                 <Input v-model="form.name" placeholder="Patient name" required />
                             </div>
                             <div class="grid grid-cols-2 gap-4">
                                 <div class="space-y-1.5">
-                                    <label class="text-sm font-medium text-shopify-ink">MR Number</label>
+                                    <label class="text-sm font-medium text-foreground">MR Number</label>
                                     <Input v-model="form.mr_number" placeholder="Auto" />
                                 </div>
                                 <div class="space-y-1.5">
-                                    <label class="text-sm font-medium text-shopify-ink">Date of Birth</label>
+                                    <label class="text-sm font-medium text-foreground">Date of Birth</label>
                                     <Input v-model="form.date_of_birth" type="date" />
                                 </div>
                                 <div class="space-y-1.5">
-                                    <label class="text-sm font-medium text-shopify-ink">Gender</label>
+                                    <label class="text-sm font-medium text-foreground">Gender</label>
                                     <select v-model="form.gender" class="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring">
                                         <option value="">Select</option>
                                         <option value="Male">Male</option>
@@ -183,13 +183,13 @@ const statusBadgeClass = 'inline-flex items-center rounded-full px-2 py-0.5 text
                                     </select>
                                 </div>
                                 <div class="space-y-1.5">
-                                    <label class="text-sm font-medium text-shopify-ink">Phone</label>
+                                    <label class="text-sm font-medium text-foreground">Phone</label>
                                     <Input v-model="form.phone" placeholder="Phone" />
                                 </div>
                             </div>
                             <div class="flex justify-end gap-2 pt-2">
-                                <button type="button" @click="showForm = false" class="rounded-md border border-shopify-border px-3 py-1.5 text-sm font-medium text-shopify-ink hover:bg-shopify-canvas-subdued">Cancel</button>
-                                <Button type="submit" class="bg-shopify-green text-white hover:bg-[#00A47C]">{{ editingPatient ? 'Update' : 'Create' }}</Button>
+                                <button type="button" @click="showForm = false" class="rounded-md border border-border px-3 py-1.5 text-sm font-medium text-foreground hover:bg-accent">Cancel</button>
+                                <Button type="submit" class="bg-primary text-primary-foreground hover:bg-primary/90">{{ editingPatient ? 'Update' : 'Create' }}</Button>
                             </div>
                         </form>
                     </CardContent>
