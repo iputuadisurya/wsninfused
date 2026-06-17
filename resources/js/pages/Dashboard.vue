@@ -149,9 +149,13 @@ useIntervalFn(async () => {
                     startAlarm();
                 }
             }
+            if (!isSnoozed() && knownAlarmIds.value.size > 0) {
+                startAlarm();
+            }
         } else {
             stopAlarm();
             snoozedUntil.value = 0;
+            knownAlarmIds.value.clear();
         }
     } catch {
     }
