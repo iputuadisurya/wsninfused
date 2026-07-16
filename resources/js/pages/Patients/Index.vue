@@ -30,7 +30,7 @@ interface PaginatedData {
     total: number;
 }
 
-const props = defineProps<{
+defineProps<{
     patients: PaginatedData;
 }>();
 

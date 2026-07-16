@@ -2,8 +2,7 @@
 import AppLayout from '@/layouts/AppLayout.vue';
 import { type BreadcrumbItem } from '@/types';
 import { Head, router } from '@inertiajs/vue3';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
 
 const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Therapies', href: '/sessions' },
@@ -33,7 +32,7 @@ interface PaginatedData {
     total: number;
 }
 
-const props = defineProps<{
+defineProps<{
     sessions: PaginatedData;
 }>();
 
